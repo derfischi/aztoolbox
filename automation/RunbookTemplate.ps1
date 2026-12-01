@@ -37,15 +37,15 @@ function Get-RunbookJobId {
     $jobId = $null
     $privateMetadata = Get-Variable -Name PSPrivateMetadata -ValueOnly -ErrorAction SilentlyContinue
  
-    Write-Warning "Current PowerShell version: $($PSVersionTable.PSVersion)"
+    Write-Verbose "Current PowerShell version: $($PSVersionTable.PSVersion)"
 
     if ($null -eq $privateMetadata -and [string]::IsNullOrEmpty($env:PSPrivateMetadata)) {
-        Write-Warning "Both `$PSPrivateMetadata and `$env:PSPrivateMetadata are null or empty. Assuming interactive session."
+        Write-Verbose "Both `$PSPrivateMetadata and `$env:PSPrivateMetadata are null or empty. Assuming interactive session."
         return "interactive"
     }
 
     if ($PSVersionTable.PSVersion.Major -eq 5) {
-        Write-Warning "Returning JobId from `$PSPrivateMetadata: $($privateMetadata.JobId.Guid)"
+        Write-Verbose "Returning JobId from `$PSPrivateMetadata: $($privateMetadata.JobId.Guid)"
         return $privateMetadata.JobId.Guid
     }
  
@@ -57,25 +57,25 @@ function Get-RunbookJobId {
     # For PowerShell 7.x, handle different minor versions separately
 
     if ($PSVersionTable.PSVersion.Minor -le 1) {
-        Write-Warning "PowerShell 7 minor version <= 1, returning `$env:PSPrivateMetadata: ${env:PSPrivateMetadata}"
+        Write-Verbose "PowerShell 7 minor version <= 1, returning `$env:PSPrivateMetadata: ${env:PSPrivateMetadata}"
         return $env:PSPrivateMetadata
     }
 
     # Not running on a hybrid runbook worker
     if ($env:AZUREPS_HOST_ENVIRONMENT -ne "AzureAutomation/") {
-        Write-Warning "Not running on a hybrid runbook worker, returning $($privateMetadata.JobId)"
+        Write-Verbose "Not running on a hybrid runbook worker, returning $($privateMetadata.JobId)"
         return $privateMetadata.JobId
     }
 
     if ($env:PSPrivateMetadata -ne "System.Collections.Hashtable") {
-        Write-Warning "Returning JobId from `$env:PSPrivateMetadata: ${env:PSPrivateMetadata}"
+        Write-Verbose "Returning JobId from `$env:PSPrivateMetadata: ${env:PSPrivateMetadata}"
         return $env:PSPrivateMetadata
     }
 
-    Write-Warning "`$env:PSPrivateMetadata is set to ${env:PSPrivateMetadata}"
+    Write-Verbose "`$env:PSPrivateMetadata is set to ${env:PSPrivateMetadata}"
 
     if ($PWD -match "HybridWorker") {
-        Write-Warning "Trying a workaround to find JobID as this is a HRW"
+        Write-Verbose "Trying a workaround to find JobID as this is a HRW"
         
         if ($PSScriptRoot) {
             $parentPath = Split-Path -Parent $PSScriptRoot
@@ -83,11 +83,11 @@ function Get-RunbookJobId {
             $parentPath = $null
         }
         
-        Write-Warning "Parent path determined as $parentPath"
+        Write-Verbose "Parent path determined as $parentPath"
 
         if ($parentPath) {
             $fullPath = $parentPath + "\diags\trace.log"
-            Write-Warning "Full path to trace log: $fullPath"
+            Write-Verbose "Full path to trace log: $fullPath"
             try {
                 $jobId = ((Get-Content $fullPath -ErrorAction Stop | Select-String "jobId") -split 'jobId=')[1] -replace ']', ''
             
@@ -259,6 +259,11 @@ function Write-Log {
             "ERROR" { Write-Error $msg }
         }
     }
+}
+
+function Test-HybridWorker {
+    # See https://rakhesh.com/azure/azure-automation-powershell-variables/
+    return $env:AZUREPS_HOST_ENVIRONMENT -eq 'AzureAutomation/' -or $env:COMPUTERNAME -notlike "SANDBOXHOST-*"
 }
 
 #endregion
